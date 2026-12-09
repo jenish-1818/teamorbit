@@ -1,0 +1,6 @@
+packages:
+  - apps/server
+  - apps/client
+allowBuilds:
+  esbuild: true
+  msgpackr-extract: true
