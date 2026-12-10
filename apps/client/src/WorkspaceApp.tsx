@@ -150,7 +150,7 @@ export default function WorkspaceApp({
   const [sortBy, setSortBy] = useState("none");
   const [groupBy, setGroupBy] = useState("status");
   const [showArchived, setShowArchived] = useState(false);
-  const [showClosed, setShowClosed] = useState(false);
+  const [showClosed, setShowClosed] = useState(true);
   const [showSubtasks, setShowSubtasks] = useState(false);
   const [listColumns, setListColumns] = useState<ListColumn[]>(["Assignee", "Due date", "Priority"]);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -386,6 +386,39 @@ export default function WorkspaceApp({
     }
   }
 
+  async function updateSelectedTaskStatuses(taskIds: string[], status: Status): Promise<boolean> {
+    if (!canMoveTasks) return false;
+    const selectedIds = new Set(taskIds);
+    const tasksToUpdate = tasks.filter((task) => selectedIds.has(task._id) && task.status !== status);
+    if (!tasksToUpdate.length) return true;
+
+    const results = await Promise.allSettled(tasksToUpdate.map((task) => api.updateTask(task._id, { status })));
+    const updatedTasks = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
+    const failedUpdates = results.filter((result): result is PromiseRejectedResult => result.status === "rejected");
+
+    if (updatedTasks.length) {
+      onTasksChange((previous) => previous.map((task) => updatedTasks.find((updated) => updated._id === task._id) || task));
+    }
+
+    let refreshFailed = false;
+    if (updatedTasks.some((task) => task.status === "done" && task.recurrence !== "none")) {
+      try {
+        onTasksChange(await api.tasks(project._id));
+      } catch (reason) {
+        refreshFailed = true;
+        onError(reason instanceof Error ? reason.message : "Could not refresh recurring tasks.");
+      }
+    }
+
+    if (failedUpdates.length) {
+      const reason: unknown = failedUpdates[0]?.reason;
+      onError(reason instanceof Error
+        ? `Could not update ${failedUpdates.length} selected task${failedUpdates.length === 1 ? "" : "s"}: ${reason.message}`
+        : `Could not update ${failedUpdates.length} selected task${failedUpdates.length === 1 ? "" : "s"}.`);
+    }
+    return failedUpdates.length === 0 && !refreshFailed;
+  }
+
   function mergeTask(updated: Task) {
     onTasksChange((previous) => previous.some((item) => item._id === updated._id)
       ? previous.map((item) => item._id === updated._id ? updated : item)
@@ -580,9 +613,9 @@ export default function WorkspaceApp({
                 canCreateTasks={canCreateTasks}
                 canEditDetails={isAdmin}
                 onOpenTask={setSelectedTaskId}
-                onToggleDone={(task) => updateTask(task, { status: task.status === "done" ? "todo" : "done" })}
                 onCreateFullTask={(status) => openTaskModal(status)}
                 onUpdateTask={updateTaskDetails}
+                onBulkStatusChange={updateSelectedTaskStatuses}
               />
             ) : (
               <CalendarView tasks={visibleTasks} members={members} userId={user.id} canEditDetails={isAdmin} onUpdateTask={updateTaskDetails} month={month} onMonthChange={setMonth} onOpenTask={setSelectedTaskId} />
@@ -805,9 +838,9 @@ function ListView({
   canCreateTasks,
   canEditDetails,
   onOpenTask,
-  onToggleDone,
   onCreateFullTask,
   onUpdateTask,
+  onBulkStatusChange,
 }: {
   tasks: Task[];
   members: WorkspaceMember[];
@@ -824,17 +857,34 @@ function ListView({
   canCreateTasks: boolean;
   canEditDetails: boolean;
   onOpenTask: (id: string) => void;
-  onToggleDone: (task: Task) => void;
   onCreateFullTask: (status?: Status) => void;
   onUpdateTask: (task: Task, patch: Partial<Task>) => Promise<void>;
+  onBulkStatusChange: (taskIds: string[], status: Status) => Promise<boolean>;
 }) {
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [editingCell, setEditingCell] = useState<{ taskId: string; field: "assignee" | "startDate" | "dueDate" | "priority" } | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
+  const [updatingSelectedTasks, setUpdatingSelectedTasks] = useState(false);
   const displayedStatuses = showClosed ? statuses : statuses.filter((status) => status !== "done");
   const groups = groupBy === "status"
     ? displayedStatuses.map((status) => ({ status, items: tasks.filter((task) => task.status === status) }))
     : [{ status: "all" as const, items: tasks }];
+
+  useEffect(() => {
+    const visibleTaskIds = new Set(tasks.map((task) => task._id));
+    setSelectedTaskIds((current) => current.filter((id) => visibleTaskIds.has(id)));
+  }, [tasks]);
+
+  async function applySelectedStatus(status: Status) {
+    if (updatingSelectedTasks || !selectedTaskIds.length) return;
+    setUpdatingSelectedTasks(true);
+    try {
+      if (await onBulkStatusChange(selectedTaskIds, status)) setSelectedTaskIds([]);
+    } finally {
+      setUpdatingSelectedTasks(false);
+    }
+  }
   const columnTracks: Record<ListColumn, string> = {
     Assignee: "minmax(115px, 150px)",
     "Start date": "minmax(110px, 135px)",
@@ -915,9 +965,17 @@ function ListView({
 
   function renderTaskRow(task: Task) {
     const isSubtask = Boolean(task.parentTask);
-    return <div className={`list-row ${isSubtask ? "subtask-row" : ""}`} key={task._id} style={{ gridTemplateColumns }}>
+    const isSelected = selectedTaskIds.includes(task._id);
+    return <div className={`list-row ${isSubtask ? "subtask-row" : ""} ${isSelected ? "selected" : ""}`} key={task._id} style={{ gridTemplateColumns }}>
       {canMoveTasks
-        ? <button className={`list-check status-check status-${task.status}`} onClick={() => onToggleDone(task)} aria-label={task.status === "done" ? "Reopen task" : "Complete task"}>{task.status === "done" && <Check size={12} />}</button>
+        ? <button
+          type="button"
+          className={`list-check task-selector status-${task.status} ${isSelected ? "selected" : ""}`}
+          aria-label={isSelected ? `Deselect ${task.name}` : `Select ${task.name}`}
+          aria-pressed={isSelected}
+          disabled={updatingSelectedTasks}
+          onClick={() => setSelectedTaskIds((current) => isSelected ? current.filter((id) => id !== task._id) : [...current, task._id])}
+        >{isSelected && <Check size={12} />}</button>
         : <span className={`list-check status-check status-${task.status}`} aria-label={task.status === "done" ? "Complete" : "Incomplete"}>{task.status === "done" && <Check size={12} />}</span>}
       <button className={`list-task-name ${task.status === "done" ? "completed" : ""}`} onClick={() => onOpenTask(task._id)}><span>{isSubtask ? "↳" : `#${task._id.slice(-4)}`}</span>{task.name}{task.tags[0] && !columns.includes("Tags") && <small>{task.tags[0]}</small>}</button>
       {columns.map((column) => <div className="list-cell" key={column}>
@@ -934,9 +992,9 @@ function ListView({
   return (
     <div className="list-panel">
       <div className="list-view-controls">
-        <label className="list-group-control"><Layers3 size={14} /><span>Group:</span>
+        <div className="list-group-control"><Layers3 size={14} /><span>Group:</span>
           <Dropdown ariaLabel="Group tasks by" className="list-group-dropdown" value={groupBy} onChange={onGroupByChange} options={[{ value: "status", label: "Status" }, { value: "none", label: "None" }]} />
-        </label>
+        </div>
         <button className={`list-control-button ${showSubtasks ? "selected" : ""}`} aria-pressed={showSubtasks} onClick={() => onShowSubtasksChange(!showSubtasks)}>Subtasks</button>
         <button className={`list-control-button ${showClosed ? "selected" : ""}`} aria-pressed={showClosed} onClick={() => onShowClosedChange(!showClosed)}>Closed</button>
         <div className="list-customize">
@@ -971,7 +1029,25 @@ function ListView({
           </section>
         );
       })}
-      {!tasks.length && <EmptyState title="No open tasks here yet" detail="Add a task or enable Closed to view completed work." />}
+      {!tasks.length && <EmptyState title="No tasks here yet" detail="Add a task to get started." />}
+      {canMoveTasks && selectedTaskIds.length > 0 && (
+        <div className="bulk-selection-bar" role="region" aria-label="Selected task actions" aria-live="polite">
+          <span className="bulk-selection-count"><strong>{selectedTaskIds.length}</strong> {selectedTaskIds.length === 1 ? "task" : "tasks"} selected</span>
+          <Dropdown
+            ariaLabel="Change status of selected tasks"
+            className="bulk-status-dropdown"
+            disabled={updatingSelectedTasks}
+            value=""
+            onChange={(value) => {
+              if (statuses.includes(value as Status)) void applySelectedStatus(value as Status);
+            }}
+            options={[{ value: "", label: "Change status" }, ...statuses.map((status) => ({ value: status, label: statusNames[status] }))]}
+          />
+          <button type="button" className="bulk-selection-clear" disabled={updatingSelectedTasks} onClick={() => setSelectedTaskIds([])}>
+            <X size={15} /> Clear
+          </button>
+        </div>
+      )}
     </div>
   );
 }
