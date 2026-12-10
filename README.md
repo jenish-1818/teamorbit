@@ -104,3 +104,15 @@ Task creation accepts up to five PNG, JPEG, WebP, or GIF images (3 MB each, 6 MB
 
 - `apps/client` — responsive sign-in, onboarding, and workspace UI
 - `apps/server` — Express API, authentication, sessions, Mongoose models, and task routes
+
+## Next.js implementation
+
+The repository also includes the Next.js implementation under `app/`, `actions/`, `components/`, and `lib/`. It shares the root dependencies and can be run separately from the Vite app:
+
+```sh
+npm run dev:next
+npm run build:next
+npm run start:next
+```
+
+The default `dev`, `build`, and `start` scripts continue to run the Vite client and Express API used by the deployment branch.
