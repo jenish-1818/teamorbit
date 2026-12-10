@@ -10,7 +10,6 @@ import {
   ChevronRight,
   CircleHelp,
   CircleUserRound,
-  Command,
   Ellipsis,
   Flag,
   Inbox,
@@ -255,6 +254,7 @@ export default function WorkspaceApp({
   }, [workspace._id]);
 
   const visibleTasks = useMemo(() => {
+    const searchTerm = query.trim().toLowerCase();
     let result = tasks.filter((task) => {
       if (task.parentTask && !(navigation === "Project" && view === "List" && showSubtasks)) return false;
       if (task.archived !== showArchived) return false;
@@ -268,7 +268,8 @@ export default function WorkspaceApp({
       if (assigneeFilter === "me" && task.assignee !== user.id) return false;
       if (assigneeFilter === "unassigned" && task.assignee) return false;
       if (assigneeFilter !== "all" && assigneeFilter !== "me" && assigneeFilter !== "unassigned" && task.assignee !== assigneeFilter) return false;
-      if (query && !`${task.name} ${task.tags.join(" ")} ${task.description}`.toLowerCase().includes(query.toLowerCase())) return false;
+      const searchableText = `${task._id} ${task._id.slice(-4)} ${task.name} ${task.tags.join(" ")} ${task.description}`.toLowerCase();
+      if (searchTerm && !searchableText.includes(searchTerm)) return false;
       return true;
     });
 
@@ -557,7 +558,7 @@ export default function WorkspaceApp({
         <header className="workspace-topbar">
           <button className="mobile-menu" aria-label="Toggle navigation" onClick={() => setSidebarOpen(!sidebarOpen)}><Menu size={19} /></button>
           <div className="topbar-breadcrumb"><span className="breadcrumb-dot" style={{ backgroundColor: project.color }} />{project.name}<ChevronRight size={13} /><strong>{navigation === "Project" ? activeList : navigation}</strong></div>
-          <div className="topbar-actions"><NotificationCenter unreadCount={unreadCount} onUnreadCountChange={setUnreadCount} onOpenTask={openNotification} onMembersChange={() => { void refreshMembers().catch((reason) => onError(reason instanceof Error ? reason.message : "Could not refresh workspace members.")); }} onError={onError} preferences={notificationPreferences} /><button title="Workspace help" onClick={() => onError("TeamOrbit help will be available here.")}><Ellipsis size={18} /></button><label className="global-search"><Search size={15} /><input placeholder="Search…" value={query} onChange={(event) => setQuery(event.target.value)} /><kbd><Command size={11} /> K</kbd></label><div className="topbar-profile"><button className="topbar-avatar" title={user.name} aria-expanded={profileMenuAnchor === "topbar"} onClick={() => setProfileMenuAnchor(profileMenuAnchor === "topbar" ? null : "topbar")}><Avatar user={user} /></button>{profileMenuAnchor === "topbar" && <ProfileMenu className="profile-menu-topbar" onSettings={() => { setProfileMenuAnchor(null); setSettingsOpen(true); }} onSignOut={() => void signOutFromProfile()} />}</div></div>
+          <div className="topbar-actions"><NotificationCenter unreadCount={unreadCount} onUnreadCountChange={setUnreadCount} onOpenTask={openNotification} onMembersChange={() => { void refreshMembers().catch((reason) => onError(reason instanceof Error ? reason.message : "Could not refresh workspace members.")); }} onError={onError} preferences={notificationPreferences} /><button title="Workspace help" onClick={() => onError("TeamOrbit help will be available here.")}><Ellipsis size={18} /></button><div className="topbar-profile"><button className="topbar-avatar" title={user.name} aria-expanded={profileMenuAnchor === "topbar"} onClick={() => setProfileMenuAnchor(profileMenuAnchor === "topbar" ? null : "topbar")}><Avatar user={user} /></button>{profileMenuAnchor === "topbar" && <ProfileMenu className="profile-menu-topbar" onSettings={() => { setProfileMenuAnchor(null); setSettingsOpen(true); }} onSignOut={() => void signOutFromProfile()} />}</div></div>
         </header>
 
         {navigation === "Overview" ? (
@@ -580,7 +581,7 @@ export default function WorkspaceApp({
             )}
 
             <div className="task-toolbar">
-              <label className="task-search"><Search size={15} /><input placeholder="Search tasks…" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+              <label className="task-search"><Search size={15} /><input type="search" aria-label="Search tasks" autoComplete="off" placeholder="Search tasks…" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
               <Dropdown ariaLabel="Filter by status" className="task-toolbar-dropdown" value={statusFilter} onChange={setStatusFilter} options={[{ value: "all", label: "Status" }, ...statuses.map((status) => ({ value: status, label: statusNames[status] }))]} />
               <Dropdown ariaLabel="Filter by priority" className="task-toolbar-dropdown" value={priorityFilter} onChange={setPriorityFilter} options={[{ value: "all", label: "Priority" }, ...priorities.map((priority) => ({ value: priority, label: priorityNames[priority] }))]} />
               <Dropdown ariaLabel="Filter by assignee" className="task-toolbar-dropdown" value={assigneeFilter} onChange={setAssigneeFilter} options={[{ value: "all", label: "Assignee" }, { value: "me", label: "Me" }, { value: "unassigned", label: "Unassigned" }, ...members.map((member) => ({ value: member.id, label: member.name }))]} />

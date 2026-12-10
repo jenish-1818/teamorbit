@@ -204,10 +204,6 @@ a { color: inherit; cursor: pointer; }
 .notification-popover > header > div:last-child { display: flex; gap: 3px; }.notification-popover > header button { display: grid; width: 27px; height: 27px; place-items: center; border: 0; border-radius: 5px; color: #929ca5; background: transparent; }.notification-popover > header button:hover { color: #e5e9ed; background: #282d32; }
 .notification-list { max-height: min(440px, 70vh); overflow: auto; }.notification-item { display: grid; width: 100%; grid-template-columns: 28px minmax(0, 1fr) 7px; align-items: start; gap: 9px; padding: 11px 12px; border: 0; border-bottom: 1px solid #292e33; color: inherit; background: transparent; text-align: left; }.notification-item:hover { background: #23282d; }.notification-item.unread { background: #202a25; }.notification-icon { display: grid; width: 27px; height: 27px; place-items: center; border-radius: 7px; color: #a5d1b3; background: #2a3c31; }.notification-copy { display: grid; gap: 4px; min-width: 0; }.notification-copy strong { color: #d5dbe0; font-size: 12px; font-weight: 550; line-height: 1.45; }.notification-copy time, .notification-copy small { overflow: hidden; color: #7e8993; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }.notification-item > i { width: 6px; height: 6px; margin-top: 6px; border-radius: 50%; background: #69c48a; }.notification-empty { margin: 0; padding: 22px 18px; color: #8b969f; font-size: 12px; line-height: 1.5; text-align: center; }
 .topbar-avatar .user-avatar { width: 22px; height: 22px; }
-.global-search { display: flex; align-items: center; gap: 6px; width: 174px; height: 27px; margin-left: 5px; padding: 0 7px; border: 1px solid #2b3036; border-radius: 6px; color: #77818d; background: #191c20; }
-.global-search input { width: 100%; min-width: 0; border: 0; outline: 0; color: #d8dde3; background: transparent; font-size: 14px; }
-.global-search input::placeholder { color: #6c7580; }
-.global-search kbd { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px; border: 1px solid #343941; border-radius: 3px; color: #838b96; font-size: 14px; white-space: nowrap; }
 .mobile-menu { display: none !important; }
 .project-view { display: flex; min-width: 0; flex: 1; flex-direction: column; padding: 22px 16px 26px; }
 .project-view-heading { display: flex; align-items: flex-end; justify-content: space-between; min-height: 40px; margin: 0 0 14px; }
@@ -489,7 +485,6 @@ a { color: inherit; cursor: pointer; }
   .workspace-main { margin-left: 0; }
   .mobile-menu { display: grid !important; width: 28px; height: 28px; margin-right: 6px; place-items: center; border: 0; border-radius: 5px; color: #a0a9b2; background: transparent; }
   .workspace-topbar { padding: 0 9px; }
-  .global-search { width: 32px; border-color: transparent; background: transparent; }.global-search input, .global-search kbd { display: none; }
   .project-view { padding: 16px 10px 20px; }
   .task-detail-backdrop { inset: 0; z-index: 40; }
   .task-detail-layout { grid-template-columns: 1fr; overflow: auto; }
@@ -560,7 +555,6 @@ button > svg {
   border-radius: 50% !important;
 }
 .notification-trigger, .list-cell-popover > header button, .add-subtask-form button { aspect-ratio: 1; padding: 0; border-radius: 50% !important; }
-.global-search { width: 220px; height: 38px; padding: 0 10px; }
 .project-view { padding: 26px 22px 32px; }
 .project-view-heading { min-height: 48px; }
 .view-tabs { height: 42px; gap: 22px; }
@@ -754,13 +748,9 @@ button > svg {
 .workspace-shell[data-theme="light"] .icon-action { color: #65736b; }
 .workspace-shell[data-theme="light"] .topbar-actions > button:hover,
 .workspace-shell[data-theme="light"] .notification-trigger:hover { color: #32443a; background: #eef2ef; }
-.workspace-shell[data-theme="light"] .global-search,
 .workspace-shell[data-theme="light"] .task-search { border-color: #dce3de; color: #6a786f; background: #fff; }
-.workspace-shell[data-theme="light"] .global-search input,
 .workspace-shell[data-theme="light"] .task-search input { color: #344038; }
-.workspace-shell[data-theme="light"] .global-search input::placeholder,
 .workspace-shell[data-theme="light"] .task-search input::placeholder { color: #9aa49e; }
-.workspace-shell[data-theme="light"] .global-search kbd { border-color: #dce3de; color: #78857d; }
 .workspace-shell[data-theme="light"] .workspace-eyebrow,
 .workspace-shell[data-theme="light"] .overview-heading p { color: #78857d; }
 .workspace-shell[data-theme="light"] .view-tabs { border-color: #e0e5e1; }
