@@ -66,6 +66,8 @@ export default function TaskDetail({ task, tasks, user, role, project, onClose, 
   const [comment, setComment] = useState("");
   const [subtaskName, setSubtaskName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [openSection, setOpenSection] = useState({ subtasks: true, dependencies: true });
 
@@ -177,14 +179,16 @@ export default function TaskDetail({ task, tasks, user, role, project, onClose, 
     }
   }
 
-  async function deleteTask() {
+  async function confirmDelete() {
     if (!canMoveTasks) return;
-    if (!window.confirm("Delete this task and its subtasks? This cannot be undone.")) return;
+    setDeleting(true);
     try {
       await api.deleteTask(task._id);
       onDeleted(task._id);
     } catch (reason) {
       onError(reason instanceof Error ? reason.message : "Could not delete task.");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -197,7 +201,7 @@ export default function TaskDetail({ task, tasks, user, role, project, onClose, 
           <div className="task-breadcrumb"><button onClick={onClose}><ArrowUpRight size={14} /> {task.listName}</button><span>/</span><strong>#{task._id.slice(-5)}</strong></div>
           <div className="task-detail-actions">
             {isAdmin && <button title={task.archived ? "Restore task" : "Archive task"} onClick={archiveTask}><Archive size={16} /></button>}
-            {canMoveTasks && <button title="Delete task" onClick={deleteTask}><Trash2 size={16} /></button>}
+            {canMoveTasks && <button className="task-delete-action" onClick={() => setConfirmDeleteOpen(true)}><Trash2 size={16} /> Delete task</button>}
             <button title="Close details" onClick={onClose}><X size={18} /></button>
           </div>
         </header>
@@ -276,6 +280,14 @@ export default function TaskDetail({ task, tasks, user, role, project, onClose, 
           </aside>
         </div>
       </section>
+      {confirmDeleteOpen && <div className="modal-backdrop task-delete-backdrop" onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !deleting) setConfirmDeleteOpen(false);
+      }}>
+        <section className="workspace-modal task-delete-confirm" role="alertdialog" aria-modal="true" aria-labelledby="delete-task-title" aria-describedby="delete-task-description">
+          <header><div><span className="modal-icon"><Trash2 size={18} /></span><div><h2 id="delete-task-title">Delete task?</h2><p id="delete-task-description">Delete “{task.name}” and its subtasks? This action cannot be undone.</p></div></div></header>
+          <footer><button className="modal-cancel" disabled={deleting} onClick={() => setConfirmDeleteOpen(false)}>Cancel</button><button className="task-delete-confirm-button" disabled={deleting} onClick={() => void confirmDelete()}>{deleting ? "Deleting…" : "Delete"}</button></footer>
+        </section>
+      </div>}
     </div>
   );
 }

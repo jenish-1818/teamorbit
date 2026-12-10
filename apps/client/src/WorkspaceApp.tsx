@@ -528,7 +528,7 @@ export default function WorkspaceApp({
         </header>
 
         {navigation === "Overview" ? (
-          <OverviewView project={project} tasks={tasks} canCreateTask={canCreateTasks} onOpenTask={setSelectedTaskId} onCreateTask={() => openTaskModal()} />
+          <OverviewView project={project} tasks={tasks} members={members} userId={user.id} canEditDetails={isAdmin} onUpdateTask={updateTaskDetails} canCreateTask={canCreateTasks} onOpenTask={setSelectedTaskId} onCreateTask={() => openTaskModal()} />
         ) : (
           <section className="project-view">
             <div className="project-view-heading">
@@ -558,11 +558,11 @@ export default function WorkspaceApp({
             </div>
 
             {navigation === "Inbox" ? (
-              <InboxView tasks={visibleTasks} onOpenTask={setSelectedTaskId} />
+              <InboxView tasks={visibleTasks} members={members} userId={user.id} canEditDetails={isAdmin} onUpdateTask={updateTaskDetails} onOpenTask={setSelectedTaskId} />
             ) : navigation === "My Tasks" ? (
-              <MyTasksView tasks={visibleTasks} onOpenTask={setSelectedTaskId} />
+              <MyTasksView tasks={visibleTasks} members={members} userId={user.id} canEditDetails={isAdmin} onUpdateTask={updateTaskDetails} onOpenTask={setSelectedTaskId} />
             ) : view === "Board" ? (
-              <BoardView tasks={visibleTasks} userId={user.id} canMoveTasks={canMoveTasks} canCreateTasks={canCreateTasks} isAdmin={isAdmin} onOpenTask={setSelectedTaskId} onAddTask={openTaskModal} onAddGroup={() => { setModal("list"); setModalValue(""); }} onDropTask={dropTask} />
+              <BoardView tasks={visibleTasks} members={members} userId={user.id} canEditDetails={isAdmin} onUpdateTask={updateTaskDetails} canMoveTasks={canMoveTasks} canCreateTasks={canCreateTasks} isAdmin={isAdmin} onOpenTask={setSelectedTaskId} onAddTask={openTaskModal} onAddGroup={() => { setModal("list"); setModalValue(""); }} onDropTask={dropTask} />
             ) : view === "List" ? (
               <ListView
                 tasks={visibleTasks}
@@ -585,7 +585,7 @@ export default function WorkspaceApp({
                 onUpdateTask={updateTaskDetails}
               />
             ) : (
-              <CalendarView tasks={visibleTasks} month={month} onMonthChange={setMonth} onOpenTask={setSelectedTaskId} />
+              <CalendarView tasks={visibleTasks} members={members} userId={user.id} canEditDetails={isAdmin} onUpdateTask={updateTaskDetails} month={month} onMonthChange={setMonth} onOpenTask={setSelectedTaskId} />
             )}
           </section>
         )}
@@ -706,7 +706,7 @@ function SidebarLink({ active, icon, label, badge, onClick }: { active: boolean;
   return <button className={`sidebar-link ${active ? "selected" : ""}`} onClick={onClick}>{icon}<span>{label}</span>{badge ? <small>{badge}</small> : null}</button>;
 }
 
-function BoardView({ tasks, userId, canMoveTasks, canCreateTasks, isAdmin, onOpenTask, onAddTask, onAddGroup, onDropTask }: { tasks: Task[]; userId: string; canMoveTasks: boolean; canCreateTasks: boolean; isAdmin: boolean; onOpenTask: (id: string) => void; onAddTask: (status: Status) => void; onAddGroup: () => void; onDropTask: (event: DragEvent, status: Status) => void }) {
+function BoardView({ tasks, members, userId, canEditDetails, onUpdateTask, canMoveTasks, canCreateTasks, isAdmin, onOpenTask, onAddTask, onAddGroup, onDropTask }: { tasks: Task[]; members: WorkspaceMember[]; userId: string; canEditDetails: boolean; onUpdateTask: (task: Task, patch: Partial<Task>) => Promise<void>; canMoveTasks: boolean; canCreateTasks: boolean; isAdmin: boolean; onOpenTask: (id: string) => void; onAddTask: (status: Status) => void; onAddGroup: () => void; onDropTask: (event: DragEvent, status: Status) => void }) {
   return (
     <div className="board-scroll">
       <div className="board-columns">
@@ -719,7 +719,7 @@ function BoardView({ tasks, userId, canMoveTasks, canCreateTasks, isAdmin, onOpe
             } : undefined} onDrop={canMoveTasks ? (event) => onDropTask(event, status) : undefined}>
               <header className="column-heading"><span className={`status-dot status-dot-${status}`} /><strong>{statusNames[status]}</strong><small>{items.length}</small></header>
               <div className="column-task-list">
-                {items.map((task) => <TaskCard key={task._id} task={task} userId={userId} canMoveTasks={canMoveTasks} onOpen={() => onOpenTask(task._id)} />)}
+                {items.map((task) => <TaskCard key={task._id} task={task} members={members} userId={userId} canEditDetails={canEditDetails} onUpdateTask={onUpdateTask} canMoveTasks={canMoveTasks} onOpen={() => onOpenTask(task._id)} />)}
               </div>
               {canCreateTasks && <button className="add-task-inline" onClick={() => onAddTask(status)}><Plus size={15} /> Add task</button>}
             </section>
@@ -731,16 +731,61 @@ function BoardView({ tasks, userId, canMoveTasks, canCreateTasks, isAdmin, onOpe
   );
 }
 
-function TaskCard({ task, userId, canMoveTasks, onOpen }: { task: Task; userId: string; canMoveTasks: boolean; onOpen: () => void }) {
+function TaskCard({ task, members, userId, canEditDetails, onUpdateTask, canMoveTasks, onOpen }: { task: Task; members: WorkspaceMember[]; userId: string; canEditDetails: boolean; onUpdateTask: (task: Task, patch: Partial<Task>) => Promise<void>; canMoveTasks: boolean; onOpen: () => void }) {
   return (
     <article className="task-card" aria-label={task.name} draggable={canMoveTasks} onDragStart={canMoveTasks ? (event) => {
       event.dataTransfer.effectAllowed = "move";
       event.dataTransfer.setData("text/plain", task._id);
-    } : undefined} onClick={onOpen} tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter") onOpen(); }}>
+    } : undefined} onClick={onOpen} tabIndex={0} onKeyDown={(event) => { if (event.target === event.currentTarget && event.key === "Enter") onOpen(); }}>
       <div className="task-card-title"><span className={`task-checkbox status-dot-${task.status}`} />{task.name}</div>
       <div className="task-card-tags">{task.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
-      <div className="task-card-bottom"><small>#{task._id.slice(-5)}</small><span className={`priority-mark priority-${task.priority}`} title={priorityNames[task.priority]}>{task.priority === "none" ? "" : <Flag size={12} />}</span>{task.dueDate && <small className="task-due-mini">{formatDate(task.dueDate)}</small>}<span className="task-card-avatar" title={task.assignee === userId ? "Assigned to you" : task.assignee ? "Assigned to a workspace member" : "Unassigned"}>{task.assignee ? task.assignee === userId ? "ME" : "•" : "—"}</span></div>
+      <div className="task-card-bottom"><small>#{task._id.slice(-5)}</small><TaskQuickActions task={task} members={members} userId={userId} canEditDetails={canEditDetails} onUpdateTask={onUpdateTask} /></div>
     </article>
+  );
+}
+
+function TaskQuickActions({ task, members, userId, canEditDetails, onUpdateTask }: { task: Task; members: WorkspaceMember[]; userId: string; canEditDetails: boolean; onUpdateTask: (task: Task, patch: Partial<Task>) => Promise<void> }) {
+  const [dateOpen, setDateOpen] = useState(false);
+  const date = task.dueDate?.slice(0, 10) || "";
+
+  function stopInteraction(event: React.SyntheticEvent) {
+    event.stopPropagation();
+  }
+
+  return (
+    <div className="task-quick-actions" onClick={stopInteraction} onKeyDown={stopInteraction}>
+      <Dropdown
+        ariaLabel={`Assignee for ${task.name}`}
+        className="quick-action-dropdown quick-assignee-dropdown"
+        disabled={!canEditDetails}
+        value={task.assignee || ""}
+        onChange={(value) => { void onUpdateTask(task, { assignee: value || null }); }}
+        options={[{ value: "", label: "Unassigned" }, ...members.map((member) => ({ value: member.id, label: member.id === userId ? "Me" : member.name }))]}
+      />
+      <div className="quick-date-control">
+        <button type="button" className="quick-date-trigger" disabled={!canEditDetails} aria-label={`Due date for ${task.name}`} aria-expanded={dateOpen} onClick={() => setDateOpen(!dateOpen)}>
+          <CalendarDays size={12} /><span>{date ? formatDate(date) : "Due date"}</span>
+        </button>
+        {dateOpen && <div className="quick-date-popover">
+          <input aria-label={`Due date for ${task.name}`} type="date" value={date} disabled={!canEditDetails} onChange={(event) => {
+            void onUpdateTask(task, { dueDate: event.target.value || null });
+            setDateOpen(false);
+          }} />
+          <button type="button" disabled={!canEditDetails || !date} onClick={() => {
+            void onUpdateTask(task, { dueDate: null });
+            setDateOpen(false);
+          }}>Clear date</button>
+        </div>}
+      </div>
+      <Dropdown
+        ariaLabel={`Priority for ${task.name}`}
+        className={`quick-action-dropdown quick-priority-dropdown priority-${task.priority}`}
+        disabled={!canEditDetails}
+        value={task.priority}
+        onChange={(value) => { void onUpdateTask(task, { priority: value as Task["priority"] }); }}
+        options={priorities.map((priority) => ({ value: priority, label: priorityNames[priority] }))}
+      />
+    </div>
   );
 }
 
@@ -931,7 +976,7 @@ function ListView({
   );
 }
 
-function CalendarView({ tasks, month, onMonthChange, onOpenTask }: { tasks: Task[]; month: Date; onMonthChange: (date: Date) => void; onOpenTask: (id: string) => void }) {
+function CalendarView({ tasks, members, userId, canEditDetails, onUpdateTask, month, onMonthChange, onOpenTask }: { tasks: Task[]; members: WorkspaceMember[]; userId: string; canEditDetails: boolean; onUpdateTask: (task: Task, patch: Partial<Task>) => Promise<void>; month: Date; onMonthChange: (date: Date) => void; onOpenTask: (id: string) => void }) {
   const year = month.getFullYear();
   const monthIndex = month.getMonth();
   const offset = new Date(year, monthIndex, 1).getDay();
@@ -947,12 +992,15 @@ function CalendarView({ tasks, month, onMonthChange, onOpenTask }: { tasks: Task
   return (
     <div className="calendar-panel">
       <header className="calendar-heading"><div><strong>{month.toLocaleDateString([], { month: "long", year: "numeric" })}</strong><span>{tasks.filter((task) => task.dueDate).length} {tasks.filter((task) => task.dueDate).length === 1 ? "task" : "tasks"} with due dates</span></div><div><button onClick={() => onMonthChange(new Date(year, monthIndex - 1, 1))} aria-label="Previous month"><ChevronLeft size={17} /></button><button onClick={() => onMonthChange(new Date())}>Today</button><button onClick={() => onMonthChange(new Date(year, monthIndex + 1, 1))} aria-label="Next month"><ChevronRight size={17} /></button></div></header>
-      <div className="calendar-grid">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <div className="calendar-day-name" key={day}>{day}</div>)}{cells.map((day, index) => <div className={`calendar-cell ${day === new Date().getDate() && monthIndex === new Date().getMonth() ? "today" : ""}`} key={`${day}-${index}`}><span>{day || ""}</span>{day && dateTasks(day).map((task) => <button key={task._id} className={`calendar-task status-${task.status}`} onClick={() => onOpenTask(task._id)}>{task.name}</button>)}</div>)}</div>
+      <div className="calendar-grid">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <div className="calendar-day-name" key={day}>{day}</div>)}{cells.map((day, index) => <div className={`calendar-cell ${day === new Date().getDate() && monthIndex === new Date().getMonth() ? "today" : ""}`} key={`${day}-${index}`}><span>{day || ""}</span>{day && dateTasks(day).map((task) => <div className={`calendar-task-item status-${task.status}`} key={task._id}>
+        <button className={`calendar-task status-${task.status}`} onClick={() => onOpenTask(task._id)}>{task.name}</button>
+        <TaskQuickActions task={task} members={members} userId={userId} canEditDetails={canEditDetails} onUpdateTask={onUpdateTask} />
+      </div>)}</div>)}</div>
     </div>
   );
 }
 
-function OverviewView({ project, tasks, canCreateTask, onOpenTask, onCreateTask }: { project: Project; tasks: Task[]; canCreateTask: boolean; onOpenTask: (id: string) => void; onCreateTask: () => void }) {
+function OverviewView({ project, tasks, members, userId, canEditDetails, onUpdateTask, canCreateTask, onOpenTask, onCreateTask }: { project: Project; tasks: Task[]; members: WorkspaceMember[]; userId: string; canEditDetails: boolean; onUpdateTask: (task: Task, patch: Partial<Task>) => Promise<void>; canCreateTask: boolean; onOpenTask: (id: string) => void; onCreateTask: () => void }) {
   const topLevelTasks = tasks.filter((task) => !task.parentTask);
   const active = topLevelTasks.filter((task) => !task.archived && task.status !== "done");
   const completed = topLevelTasks.filter((task) => !task.archived && task.status === "done");
@@ -961,17 +1009,17 @@ function OverviewView({ project, tasks, canCreateTask, onOpenTask, onCreateTask 
   return   <section className="overview-view">
     <p className="workspace-eyebrow">YOUR WORKSPACE <ChevronRight size={12} /> OVERVIEW</p><div className="overview-heading"><div><h1>Good work starts here.</h1><p>Here’s what’s happening across {project.name}.</p></div>{canCreateTask && <button className="create-task-button" onClick={onCreateTask}><Plus size={16} /> Create task</button>}</div>
     <div className="overview-stats"><StatCard label="Open tasks" value={active.length} icon={<Layers3 size={17} />} /><StatCard label="Completed" value={completed.length} icon={<Check size={17} />} /><StatCard label="Overdue" value={overdue.length} icon={<CalendarDays size={17} />} /><StatCard label="In review" value={tasks.filter((task) => task.status === "review").length} icon={<Activity size={17} />} /></div>
-    <section className="overview-section"><header><div><h2>Needs your attention</h2><p>Tasks that are active or past their due date.</p></div><span>{active.length} open</span></header>{active.slice(0, 6).map((task) => <button className="overview-task-row" key={task._id} onClick={() => onOpenTask(task._id)}><span className={`status-dot status-dot-${task.status}`} /><strong>{task.name}</strong><small>{task.dueDate ? `Due ${formatDate(task.dueDate)}` : "No due date"}</small><ChevronRight size={15} /></button>)}{!active.length && <EmptyState title="You’re all caught up" detail="Create a task when you're ready to plan what's next." />}</section>
+    <section className="overview-section"><header><div><h2>Needs your attention</h2><p>Tasks that are active or past their due date.</p></div><span>{active.length} open</span></header>{active.slice(0, 6).map((task) => <div className="overview-task-row" key={task._id}><button className="overview-task-link" onClick={() => onOpenTask(task._id)}><span className={`status-dot status-dot-${task.status}`} /><strong>{task.name}</strong><ChevronRight size={15} /></button><TaskQuickActions task={task} members={members} userId={userId} canEditDetails={canEditDetails} onUpdateTask={onUpdateTask} /></div>)}{!active.length && <EmptyState title="You’re all caught up" detail="Create a task when you're ready to plan what's next." />}</section>
   </section>;
 }
 
-function InboxView({ tasks, onOpenTask }: { tasks: Task[]; onOpenTask: (id: string) => void }) {
+function InboxView({ tasks, members, userId, canEditDetails, onUpdateTask, onOpenTask }: { tasks: Task[]; members: WorkspaceMember[]; userId: string; canEditDetails: boolean; onUpdateTask: (task: Task, patch: Partial<Task>) => Promise<void>; onOpenTask: (id: string) => void }) {
   const recent = [...tasks].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  return <section className="message-view"><header><h2>Inbox</h2><p>Recent conversations and task updates.</p></header>{recent.map((task) => <button className="inbox-task" key={task._id} onClick={() => onOpenTask(task._id)}><span className="inbox-icon"><MessageSquareText size={17} /></span><span><strong>{task.name}</strong><small>{task.comments.at(-1)?.text || "A task you’re following has an update."}</small><em>{new Date(task.updatedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</em></span><ChevronRight size={16} /></button>)}{!recent.length && <EmptyState title="Your inbox is clear" detail="Updates on tasks you’re assigned to will show up here." />}</section>;
+  return <section className="message-view"><header><h2>Inbox</h2><p>Recent conversations and task updates.</p></header>{recent.map((task) => <article className="inbox-task" key={task._id}><span className="inbox-icon"><MessageSquareText size={17} /></span><button className="inbox-task-main" onClick={() => onOpenTask(task._id)}><strong>{task.name}</strong><small>{task.comments.at(-1)?.text || "A task you’re following has an update."}</small><em>{new Date(task.updatedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</em></button><TaskQuickActions task={task} members={members} userId={userId} canEditDetails={canEditDetails} onUpdateTask={onUpdateTask} /></article>)}{!recent.length && <EmptyState title="Your inbox is clear" detail="Updates on tasks you’re assigned to will show up here." />}</section>;
 }
 
-function MyTasksView({ tasks, onOpenTask }: { tasks: Task[]; onOpenTask: (id: string) => void }) {
-  return <section className="message-view"><header><h2>My Tasks</h2><p>Tasks assigned to you in this project.</p></header>{tasks.map((task) => <button className="inbox-task" key={task._id} onClick={() => onOpenTask(task._id)}><span className={`status-dot status-dot-${task.status}`} /><span><strong>{task.name}</strong><small>{statusNames[task.status]} · {priorityNames[task.priority]}</small><em>{task.dueDate ? `Due ${formatDate(task.dueDate)}` : task.listName}</em></span><ChevronRight size={16} /></button>)}{!tasks.length && <EmptyState title="No tasks assigned to you" detail="Assign yourself a task to see it here." />}</section>;
+function MyTasksView({ tasks, members, userId, canEditDetails, onUpdateTask, onOpenTask }: { tasks: Task[]; members: WorkspaceMember[]; userId: string; canEditDetails: boolean; onUpdateTask: (task: Task, patch: Partial<Task>) => Promise<void>; onOpenTask: (id: string) => void }) {
+  return <section className="message-view"><header><h2>My Tasks</h2><p>Tasks assigned to you in this project.</p></header>{tasks.map((task) => <article className="inbox-task" key={task._id}><span className={`status-dot status-dot-${task.status}`} /><button className="inbox-task-main" onClick={() => onOpenTask(task._id)}><strong>{task.name}</strong><small>{statusNames[task.status]} · {priorityNames[task.priority]}</small><em>{task.dueDate ? `Due ${formatDate(task.dueDate)}` : task.listName}</em></button><TaskQuickActions task={task} members={members} userId={userId} canEditDetails={canEditDetails} onUpdateTask={onUpdateTask} /></article>)}{!tasks.length && <EmptyState title="No tasks assigned to you" detail="Assign yourself a task to see it here." />}</section>;
 }
 
 function StatCard({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {
