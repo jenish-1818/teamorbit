@@ -220,9 +220,9 @@ a { color: inherit; cursor: pointer; }
 .invite-button { display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: 0; border-radius: 5px; color: #fff; background: #217956; font-size: 14px; font-weight: 600; }
 .invite-button:hover, .create-task-button:hover { background: #2b9469; }
 .view-tabs { display: flex; align-items: center; gap: 15px; height: 34px; border-bottom: 1px solid #272b30; }
-.view-tabs button { display: flex; align-items: center; gap: 6px; height: 34px; margin-bottom: -1px; padding: 0 4px; border: 0; border-bottom: 2px solid transparent; color: #858e98; background: transparent; font-size: 14px; }
-.view-tabs button:hover { color: #d2d8de; }
-.view-tabs button.active { border-bottom-color: #438f70; color: #e5e9ec; }
+.view-tabs button { display: flex; align-items: center; gap: 6px; height: 34px; margin-bottom: -1px; padding: 0 8px; border: 0; border-radius: 6px !important; color: #858e98; background: transparent; font-size: 14px; transition: color .14s, background .14s; }
+.view-tabs button:hover { color: #d2d8de; background: #2a2f34; }
+.view-tabs button.active { color: #e5e9ec; }
 .task-toolbar { display: flex; align-items: center; gap: 7px; min-height: 59px; overflow-x: auto; padding: 10px 0; }
 .task-toolbar::-webkit-scrollbar { display: none; }
 .task-search { display: flex; align-items: center; gap: 7px; width: 180px; min-width: 135px; height: 25px; padding: 0 8px; border: 1px solid #2c3137; border-radius: 6px; color: #78838e; background: #191c20; }
@@ -767,6 +767,7 @@ button > svg {
 .workspace-shell[data-theme="light"] .view-tabs button { color: #748078; }
 .workspace-shell[data-theme="light"] .view-tabs button:hover,
 .workspace-shell[data-theme="light"] .view-tabs button.active { color: #344c3c; }
+.workspace-shell[data-theme="light"] .view-tabs button:hover { background: #e9edea; }
 .workspace-shell[data-theme="light"] .toolbar-select,
 .workspace-shell[data-theme="light"] .archive-toggle { border-color: #dce3de; color: #58675e; background: #fff; }
 .workspace-shell[data-theme="light"] .toolbar-divider { background: #dce3de; }
